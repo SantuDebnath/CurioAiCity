@@ -1,6 +1,7 @@
 import os
 import random
 import time
+from datetime import datetime, timedelta, timezone
 
 from google import genai
 from google.genai import errors
@@ -12,12 +13,41 @@ MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
 RETRYABLE_CODES = {429, 500, 502, 503, 504}
 
 
-def create_prompt(articles: list[Article]) -> str:
+def articles_for_period(
+    articles: list[Article],
+    period: str,
+    now: datetime | None = None,
+) -> list[Article]:
+    days_by_period = {"Daily": 1, "Weekly": 7}
+    if period not in days_by_period:
+        raise ValueError("Briefing period must be Daily or Weekly")
+
+    reference_time = now or datetime.now(timezone.utc)
+    if reference_time.tzinfo is None:
+        reference_time = reference_time.replace(tzinfo=timezone.utc)
+    cutoff = reference_time - timedelta(days=days_by_period[period])
+
+    recent_articles = []
+    for article in articles:
+        published_at = article.published_at
+        if published_at.tzinfo is None:
+            published_at = published_at.replace(tzinfo=timezone.utc)
+        if cutoff <= published_at <= reference_time:
+            recent_articles.append(article)
+    return recent_articles
+
+
+def create_prompt(
+    articles: list[Article],
+    focus_areas: list[str] | None = None,
+) -> str:
     news_text = "\n".join(
         f"- {article.title} | {article.url}" for article in articles
     )
+    focus = ", ".join(focus_areas or []) or "general AI developments"
     return f"""
 You are an AI technology analyst.
+Prioritize stories relevant to these reader interests: {focus}.
 
 Analyze the following AI-related headlines.
 
@@ -49,13 +79,14 @@ def generate_briefing(
     articles: list[Article],
     api_key: str | None = None,
     max_attempts: int = 2,
+    focus_areas: list[str] | None = None,
 ) -> str:
     key = api_key or os.getenv("GEMINI_API_KEY")
     if not key:
         raise ValueError("GEMINI_API_KEY is missing")
 
     client = genai.Client(api_key=key)
-    prompt = create_prompt(articles)
+    prompt = create_prompt(articles, focus_areas)
     last_error: Exception | None = None
 
     for model_name in MODELS:

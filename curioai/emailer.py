@@ -8,9 +8,12 @@ def send_email(
     sender: str,
     password: str,
     receiver: str,
+    period: str = "Daily",
 ) -> None:
     message = EmailMessage()
-    message["Subject"] = f"Daily AI Brief - {datetime.now():%Y-%m-%d}"
+    if period not in {"Daily", "Weekly"}:
+        raise ValueError("Email briefing period must be Daily or Weekly")
+    message["Subject"] = f"{period} AI Brief - {datetime.now():%Y-%m-%d}"
     message["From"] = sender
     message["To"] = receiver
     message.set_content(report)
