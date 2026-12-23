@@ -1,0 +1,21 @@
+[project]
+name = "curioai-city"
+version = "0.1.0"
+description = "A multimodal, multi-agent AI discovery and literacy platform"
+requires-python = ">=3.11"
+dependencies = [
+    "google-genai>=1.0",
+    "python-dotenv>=1.0",
+    "requests>=2.31",
+    "streamlit>=1.40",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
